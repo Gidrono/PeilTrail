@@ -31,15 +31,21 @@ fi
 
 # One build per arch, merged with lipo: passing several --arch flags to a single
 # `swift build` needs xcbuild, which only ships with full Xcode.
+# Newer SwiftPM writes every arch to the same product path, so copy each
+# binary aside before the next build overwrites it.
+rm -rf "$APP"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" build/arch
 BINARIES=()
 for arch in "${ARCHS[@]}"; do
     swift build -c release --arch "$arch"
-    BINARIES+=("$(swift build -c release --arch "$arch" --show-bin-path)/PeilTrail")
+    src="$(swift build -c release --arch "$arch" --show-bin-path)/PeilTrail"
+    dst="build/arch/PeilTrail-$arch"
+    cp "$src" "$dst"
+    BINARIES+=("$dst")
 done
 
-rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 lipo -create -output "$APP/Contents/MacOS/PeilTrail" "${BINARIES[@]}"
+rm -rf build/arch
 
 # App icon: prefer iconutil from the committed iconset when available (macOS),
 # otherwise ship the prebuilt Resources/AppIcon.icns.
