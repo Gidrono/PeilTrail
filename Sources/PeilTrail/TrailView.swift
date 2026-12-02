@@ -38,8 +38,57 @@ struct Palette {
     static let pastel = Palette(id: "pastel", name: "Pastel", hex: [
         0xFFADAD, 0xFFD6A5, 0xFDFFB6, 0xCAFFBF, 0x9BF6FF, 0xA0C4FF, 0xBDB2FF,
     ])
+    static let aurora = Palette(id: "aurora", name: "Aurora", hex: [
+        0x0B132B, 0x1C2541, 0x5BC0BE, 0x6FFFE9, 0xC77DFF, 0xE0AAFF,
+    ])
+    static let midnight = Palette(id: "midnight", name: "Midnight", hex: [
+        0x0D1B2A, 0x1B263B, 0x415A77, 0x778DA9, 0xE0E1DD,
+    ])
+    static let candy = Palette(id: "candy", name: "Candy", hex: [
+        0xFF71CE, 0x01CDFE, 0x05FFA1, 0xB967FF, 0xFFFB96,
+    ])
+    static let sakura = Palette(id: "sakura", name: "Sakura", hex: [
+        0xFFF0F5, 0xFFB7C5, 0xFF8FAB, 0xFB6F92, 0xC9184A, 0x800F2F,
+    ])
+    static let citrus = Palette(id: "citrus", name: "Citrus", hex: [
+        0xFFF75E, 0xFFE14D, 0xFFC300, 0xFF9F1C, 0xFF6B35, 0x2EC4B6,
+    ])
+    static let berry = Palette(id: "berry", name: "Berry", hex: [
+        0x4A001F, 0x6A0F49, 0x9B1D5A, 0xC9184A, 0xFF4D6D, 0xFF8FA3,
+    ])
+    static let frost = Palette(id: "frost", name: "Frost", hex: [
+        0xF8FBFF, 0xE8F1F8, 0xA8DADC, 0x457B9D, 0x1D3557, 0xBDE0FE,
+    ])
+    static let cyber = Palette(id: "cyber", name: "Cyber", hex: [
+        0x01012B, 0x05D9E8, 0x005678, 0xD300C5, 0xFF2A6D, 0xD1F7FF,
+    ])
+    static let matcha = Palette(id: "matcha", name: "Matcha", hex: [
+        0xF5F0E6, 0xD4E09B, 0xA7C957, 0x6A994E, 0x386641, 0xBC6C25,
+    ])
+    static let mirage = Palette(id: "mirage", name: "Mirage", hex: [
+        0x264653, 0x2A9D8F, 0xE9C46A, 0xF4A261, 0xE76F51, 0xD4A373,
+    ])
+    static let vapor = Palette(id: "vapor", name: "Vapor", hex: [
+        0xFF6AD5, 0xC774E8, 0xAD8CFF, 0x8795E8, 0x94D0FF,
+    ])
+    static let mono = Palette(id: "mono", name: "Mono", hex: [
+        0x111111, 0x333333, 0x666666, 0x999999, 0xCCCCCC, 0xFFFFFF,
+    ])
+    static let honey = Palette(id: "honey", name: "Honey", hex: [
+        0xFFF3B0, 0xFFEE99, 0xF4D35E, 0xEE964B, 0xF95738, 0x0D3B66,
+    ])
+    static let toxic = Palette(id: "toxic", name: "Toxic", hex: [
+        0x39FF14, 0xCCFF00, 0xBFFF00, 0x7FFF00, 0x32CD32, 0x228B22,
+    ])
+    static let twilight = Palette(id: "twilight", name: "Twilight", hex: [
+        0x2D1B4E, 0x4A266A, 0x7B2CBF, 0xC77DFF, 0xE0AAFF, 0xFF9E00, 0xFF6D00,
+    ])
 
-    static let all: [Palette] = [classic, earthy, sunset, fire, ocean, forest, neon, pastel]
+    static let all: [Palette] = [
+        classic, earthy, sunset, fire, ocean, forest, neon, pastel,
+        aurora, midnight, candy, sakura, citrus, berry, frost,
+        cyber, matcha, mirage, vapor, mono, honey, toxic, twilight,
+    ]
     static var current: Palette = classic
 
     static func named(_ id: String) -> Palette? {

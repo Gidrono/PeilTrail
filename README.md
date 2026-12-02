@@ -38,7 +38,7 @@ Hold ⌘ to point things out on screen: in a Zoom or Meet screen share, a code r
 ## Features
 
 - Hold ⌘ and move the mouse to leave a trail of grid-snapped squares (Classic greens, blue, purple and pink by default). Let go and the trail fades away.
-- Pick from 8 colour palettes in the menu bar: Classic (default), Earthy, Sunset, Fire, Ocean, Forest, Neon and Pastel.
+- Pick from 23 colour palettes in the menu bar: Classic (default), Earthy, Sunset, Fire, Ocean, Forest, Neon, Pastel, Aurora, Midnight, Candy, Sakura, Citrus, Berry, Frost, Cyber, Matcha, Mirage, Vapor, Mono, Honey, Toxic and Twilight.
 - Squares fade and shrink after ~600 ms, with small "sparkle" squares scattered around the path.
 - Works on every display and Space, including over full-screen apps.
 - Click-through overlay: it never steals clicks or focus.
