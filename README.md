@@ -52,7 +52,7 @@ Hold ⌘ to point things out on screen: in a Zoom or Meet screen share, a code r
 
 ### Mac App Store
 
-PeilTrail is free on the [Mac App Store](https://apps.apple.com/app/id6834901961).
+PeilTrail is free on the [Mac App Store](https://apps.apple.com/app/id6834901961)!
 
 ### Homebrew (recommended)
 
