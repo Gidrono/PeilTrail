@@ -4,6 +4,7 @@
 ![Platform](https://img.shields.io/badge/platform-macOS%2013%2B-blue)
 ![Swift](https://img.shields.io/badge/Swift-5.9%2B-orange)
 [![Latest release](https://img.shields.io/github/v/release/Gidrono/PeilTrail)](https://github.com/Gidrono/PeilTrail/releases/latest)
+[![Mac App Store](https://img.shields.io/badge/Mac%20App%20Store-free-black?logo=apple&logoColor=white)](https://apps.apple.com/app/id6834901961)
 
 A tiny macOS menu-bar app that paints a trail of colorful pixel squares behind your cursor while you hold **⌘ Command**.
 
@@ -48,6 +49,10 @@ Hold ⌘ to point things out on screen: in a Zoom or Meet screen share, a code r
 
 
 ## Install
+
+### Mac App Store
+
+PeilTrail is free on the [Mac App Store](https://apps.apple.com/app/id6834901961).
 
 ### Homebrew (recommended)
 
