@@ -8,6 +8,15 @@
 
 A tiny macOS menu-bar app that paints a trail of colorful pixel squares behind your cursor while you hold **⌘ Command**.
 
+<p>
+  <a href="https://apps.apple.com/app/id6834901961">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/badges/Download_on_the_Mac_App_Store_Badge_US-UK_RGB_wht.svg">
+      <img src="docs/badges/Download_on_the_Mac_App_Store_Badge_US-UK_RGB_blk.svg" alt="Download on the Mac App Store" height="40">
+    </picture>
+  </a>
+</p>
+
 ![PeilTrail demo: holding Command and moving the mouse leaves a fading trail of colorful squares](docs/demo.gif)
 
 Inspired by the pixel-style cursor trail seen on github.com (not affiliated with GitHub).
@@ -52,7 +61,16 @@ Hold ⌘ to point things out on screen: in a Zoom or Meet screen share, a code r
 
 ### Mac App Store
 
-PeilTrail is free on the [Mac App Store](https://apps.apple.com/app/id6834901961)!
+PeilTrail is free on the Mac App Store:
+
+<p>
+  <a href="https://apps.apple.com/app/id6834901961">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/badges/Download_on_the_Mac_App_Store_Badge_US-UK_RGB_wht.svg">
+      <img src="docs/badges/Download_on_the_Mac_App_Store_Badge_US-UK_RGB_blk.svg" alt="Download on the Mac App Store" height="40">
+    </picture>
+  </a>
+</p>
 
 ### Homebrew (recommended)
 
