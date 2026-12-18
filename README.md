@@ -47,9 +47,10 @@ Hold ⌘ to point things out on screen: in a Zoom or Meet screen share, a code r
 
 ## Features
 
-- Hold ⌘ and move the mouse to leave a trail of grid-snapped squares (Classic greens, blue, purple and pink by default). Let go and the trail fades away.
-- Pick from 13 colour palettes in the menu bar: Classic (default), Earthy, Sunset, Fire, Ocean, Forest, Pastel, Aurora, Sakura, Cyber, Matcha, Honey and Twilight. Or choose **Random** to roll a new palette, then save it with a name; saved palettes can be renamed or deleted from the menu.
-- Squares fade and shrink after ~600 ms, with small "sparkle" squares scattered around the path.
+- Hold ⌘ and move the mouse to leave a trail (Classic greens, blue, purple and pink by default). Let go and the trail fades away.
+- **Trail Style** in the menu bar: **Pixel Squares** (default) or **Line** — a smooth continuous stroke that thins as it fades, good for presentations and screen shares.
+- Pick from colour palettes in the menu bar. **Pixel Squares** shows the multi-colour set (Classic, Earthy, Sunset, Fire, Ocean, Forest, Pastel, Aurora, Sakura, Cyber, Matcha, Honey, Twilight) plus **Random** and any saved custom palettes. **Line** shows only the solid built-ins (**Solid Blue / Green / Red / Teal / Gold**) — no Random or Saved. In Line mode the trail keeps one colour across ⌘ strokes until you change palette. Pixel Squares still pick from the palette per square.
+- Pixel squares fade and shrink after ~600 ms, with small "sparkle" squares scattered around the path. Line strokes fade and thin on the same timing.
 - Works on every display and Space, including over full-screen apps.
 - Click-through overlay: it never steals clicks or focus.
 - Near-zero CPU when idle: a low-rate timer watches for ⌘; mouse position is polled at display rate only while drawing, and Core Animation drives the fades.
@@ -112,6 +113,7 @@ Download **[PeilTrail.zip](https://github.com/Gidrono/PeilTrail/releases/latest/
 - Click the grid icon in the menu bar to:
   - toggle **Enabled** on or off,
   - turn on **Launch at Login** (only works when running from `/Applications`),
+  - choose a **Trail Style** (Pixel Squares or Line),
   - choose a **Palette** (each option shows its colours as a row of squares),
   - **Quit**.
 - **Screen sharing:** the trail shows up in Zoom, Meet and screen recordings. Share your whole screen rather than a single window, because the trail is drawn in its own overlay window.

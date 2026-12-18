@@ -62,4 +62,25 @@ final class OverlayManager {
         let local = rect.offsetBy(dx: -window.frame.minX, dy: -window.frame.minY)
         window.trailView.spawn(rect: local, color: color, lifetime: lifetime, endScale: endScale)
     }
+
+    func spawnLine(
+        from: CGPoint,
+        to: CGPoint,
+        color: NSColor,
+        width: CGFloat,
+        lifetime: CFTimeInterval,
+        endWidth: CGFloat
+    ) {
+        let mid = CGPoint(x: (from.x + to.x) / 2, y: (from.y + to.y) / 2)
+        guard let window = windows.first(where: { $0.frame.contains(mid) }) else { return }
+        let origin = window.frame.origin
+        window.trailView.spawnLine(
+            from: CGPoint(x: from.x - origin.x, y: from.y - origin.y),
+            to: CGPoint(x: to.x - origin.x, y: to.y - origin.y),
+            color: color,
+            width: width,
+            lifetime: lifetime,
+            endWidth: endWidth
+        )
+    }
 }

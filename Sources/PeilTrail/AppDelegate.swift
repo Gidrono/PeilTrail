@@ -5,6 +5,7 @@ import ServiceManagement
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private static let enabledKey = "PeilTrailEnabled"
     private static let paletteKey = "PeilTrailPalette"
+    private static let styleKey = "PeilTrailStyle"
 
     private var statusItem: NSStatusItem!
     private var overlays: OverlayManager!
@@ -12,6 +13,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private let enabledItem = NSMenuItem(title: "Enabled", action: #selector(toggleEnabled), keyEquivalent: "")
     private let loginItem = NSMenuItem(title: "Launch at Login", action: #selector(toggleLaunchAtLogin), keyEquivalent: "")
+    private var styleMenu: NSMenu!
+    private var styleItems: [NSMenuItem] = []
     private var paletteMenu: NSMenu!
     private var paletteItems: [NSMenuItem] = []
     private var paletteRowViews: [PaletteRowView] = []
@@ -23,18 +26,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         UserDefaults.standard.register(defaults: [
             Self.enabledKey: true,
             Self.paletteKey: Palette.classic.id,
+            Self.styleKey: TrailStyle.pixelSquares.rawValue,
         ])
         Palette.loadPersisted()
-        let savedPalette = UserDefaults.standard.string(forKey: Self.paletteKey) ?? ""
-        if savedPalette == Palette.randomID {
-            Palette.current = Palette.randomPalette ?? Palette.generateRandom()
-        } else {
-            Palette.current = Palette.named(savedPalette) ?? .classic
-        }
-
         overlays = OverlayManager()
         controller = TrailController(overlays: overlays)
         controller.isEnabled = UserDefaults.standard.bool(forKey: Self.enabledKey)
+        let savedStyle = UserDefaults.standard.string(forKey: Self.styleKey) ?? ""
+        controller.style = TrailStyle(rawValue: savedStyle) ?? .pixelSquares
+
+        let savedPalette = UserDefaults.standard.string(forKey: Self.paletteKey) ?? ""
+        // Random is Pixel Squares–only; ignore a stored Random id when starting in Line.
+        if savedPalette == Palette.randomID, controller.style == .pixelSquares {
+            let existing = Palette.randomPalette
+            let needsPixelMulti = (existing?.hex.count ?? 0) < 2
+            if let existing, !needsPixelMulti {
+                Palette.current = existing
+            } else {
+                Palette.current = Palette.generateRandom(for: .pixelSquares)
+            }
+        } else if let named = Palette.named(savedPalette), paletteVisible(named, for: controller.style) {
+            Palette.current = named
+        } else {
+            Palette.current = defaultPalette(for: controller.style)
+            UserDefaults.standard.set(Palette.current.id, forKey: Self.paletteKey)
+        }
         controller.start()
 
         setUpStatusItem()
@@ -77,6 +93,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         loginItem.target = self
         menu.addItem(loginItem)
 
+        styleMenu = NSMenu()
+        styleItems = TrailStyle.allCases.map { style in
+            let item = NSMenuItem(title: style.menuTitle, action: #selector(selectStyle(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = style.rawValue
+            styleMenu.addItem(item)
+            return item
+        }
+        let styleItem = NSMenuItem(title: "Trail Style", action: nil, keyEquivalent: "")
+        styleItem.submenu = styleMenu
+        menu.addItem(styleItem)
+
         paletteMenu = NSMenu()
         let paletteItem = NSMenuItem(title: "Palette", action: nil, keyEquivalent: "")
         paletteItem.submenu = paletteMenu
@@ -100,67 +128,74 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         paletteRowViews.removeAll()
         randomRow = nil
 
-        for palette in Palette.builtIn {
-            let item = NSMenuItem(title: palette.name, action: #selector(selectPalette(_:)), keyEquivalent: "")
-            item.target = self
-            item.image = swatchImage(for: palette)
-            item.representedObject = palette.id
-            paletteMenu.addItem(item)
-            paletteItems.append(item)
+        let style = controller.style
+        let builtIns: [Palette]
+        switch style {
+        case .pixelSquares:
+            builtIns = Palette.multiColor
+        case .line:
+            builtIns = Palette.solid
+        }
+        for palette in builtIns {
+            addBuiltInPaletteItem(palette)
         }
 
-        paletteMenu.addItem(.separator())
-
-        let random = Palette.randomPalette
-        let randomItem = NSMenuItem()
-        let randomRowView = PaletteRowView(
-            title: "Random",
-            swatch: random.map { swatchImage(for: $0) },
-            isSelected: Palette.current.id == Palette.randomID,
-            actions: [
-                .init(image: Self.floppyDiskIcon(), tooltip: "Save palette", handler: { [weak self] in
-                    self?.saveRandomPalette()
-                }),
-            ]
-        )
-        randomRowView.onSelect = { [weak self] in
-            self?.rerollRandom()
-        }
-        randomItem.view = randomRowView
-        randomItem.representedObject = Palette.randomID
-        paletteMenu.addItem(randomItem)
-        paletteItems.append(randomItem)
-        paletteRowViews.append(randomRowView)
-        randomRow = randomRowView
-
-        if !Palette.saved.isEmpty {
+        // Random and user-saved palettes are Pixel Squares–only.
+        // Line menu shows solid built-ins only.
+        if style == .pixelSquares {
             paletteMenu.addItem(.separator())
-            for palette in Palette.saved {
-                let item = NSMenuItem()
-                let paletteID = palette.id
-                let row = PaletteRowView(
-                    title: palette.name,
-                    swatch: swatchImage(for: palette),
-                    isSelected: Palette.current.id == paletteID,
-                    actions: [
-                        .init(symbol: "pencil", tooltip: "Rename", handler: { [weak self] in
-                            self?.beginInlineRename(id: paletteID)
-                        }),
-                        .init(symbol: "trash", tooltip: "Delete", handler: { [weak self] in
-                            self?.deleteSavedPalette(id: paletteID)
-                        }),
-                    ]
-                )
-                row.onSelect = { [weak self] in
-                    guard self?.editingPaletteID == nil else { return }
-                    self?.applyPalette(id: paletteID)
-                    self?.paletteMenu.cancelTracking()
+
+            let random = Palette.randomPalette
+            let randomItem = NSMenuItem()
+            let randomRowView = PaletteRowView(
+                title: "Random",
+                swatch: random.map { swatchImage(for: $0) },
+                isSelected: Palette.current.id == Palette.randomID,
+                actions: [
+                    .init(image: Self.floppyDiskIcon(), tooltip: "Save palette", handler: { [weak self] in
+                        self?.saveRandomPalette()
+                    }),
+                ]
+            )
+            randomRowView.onSelect = { [weak self] in
+                self?.rerollRandom()
+            }
+            randomItem.view = randomRowView
+            randomItem.representedObject = Palette.randomID
+            paletteMenu.addItem(randomItem)
+            paletteItems.append(randomItem)
+            paletteRowViews.append(randomRowView)
+            randomRow = randomRowView
+
+            if !Palette.saved.isEmpty {
+                paletteMenu.addItem(.separator())
+                for palette in Palette.saved {
+                    let item = NSMenuItem()
+                    let paletteID = palette.id
+                    let row = PaletteRowView(
+                        title: palette.name,
+                        swatch: swatchImage(for: palette),
+                        isSelected: Palette.current.id == paletteID,
+                        actions: [
+                            .init(symbol: "pencil", tooltip: "Rename", handler: { [weak self] in
+                                self?.beginInlineRename(id: paletteID)
+                            }),
+                            .init(symbol: "trash", tooltip: "Delete", handler: { [weak self] in
+                                self?.deleteSavedPalette(id: paletteID)
+                            }),
+                        ]
+                    )
+                    row.onSelect = { [weak self] in
+                        guard self?.editingPaletteID == nil else { return }
+                        self?.applyPalette(id: paletteID)
+                        self?.paletteMenu.cancelTracking()
+                    }
+                    item.view = row
+                    item.representedObject = paletteID
+                    paletteMenu.addItem(item)
+                    paletteItems.append(item)
+                    paletteRowViews.append(row)
                 }
-                item.view = row
-                item.representedObject = paletteID
-                paletteMenu.addItem(item)
-                paletteItems.append(item)
-                paletteRowViews.append(row)
             }
         }
 
@@ -176,9 +211,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Built-ins are style-specific. Random and user-saved palettes are Pixel Squares–only.
+    private func paletteVisible(_ palette: Palette, for style: TrailStyle) -> Bool {
+        switch style {
+        case .pixelSquares:
+            if palette.id == Palette.randomID { return true }
+            if Palette.saved.contains(where: { $0.id == palette.id }) { return true }
+            return Palette.isMultiColorBuiltIn(palette.id)
+        case .line:
+            return Palette.isSolidBuiltIn(palette.id)
+        }
+    }
+
+    private func defaultPalette(for style: TrailStyle) -> Palette {
+        switch style {
+        case .pixelSquares: return .classic
+        case .line: return .solidBlue
+        }
+    }
+
+    /// When Trail Style changes, drop palettes that don't belong (including Random/Saved on Line).
+    private func reconcilePaletteForStyle(_ style: TrailStyle) {
+        if paletteVisible(Palette.current, for: style) { return }
+        let fallback = defaultPalette(for: style)
+        Palette.current = fallback
+        UserDefaults.standard.set(fallback.id, forKey: Self.paletteKey)
+    }
+
     private func refreshMenuState() {
         enabledItem.state = controller.isEnabled ? .on : .off
         loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        for item in styleItems {
+            item.state = item.representedObject as? String == controller.style.rawValue ? .on : .off
+        }
         for item in paletteItems {
             guard item.view == nil else { continue }
             item.state = item.representedObject as? String == Palette.current.id ? .on : .off
@@ -229,6 +294,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return image
     }
 
+    private func addBuiltInPaletteItem(_ palette: Palette) {
+        let item = NSMenuItem(title: palette.name, action: #selector(selectPalette(_:)), keyEquivalent: "")
+        item.target = self
+        item.image = swatchImage(for: palette)
+        item.representedObject = palette.id
+        paletteMenu.addItem(item)
+        paletteItems.append(item)
+    }
+
     private func swatchImage(for palette: Palette) -> NSImage {
         let square: CGFloat = 12
         let gap: CGFloat = 2
@@ -270,7 +344,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Re-roll colours while keeping the palette submenu open.
     private func rerollRandom() {
-        let palette = Palette.generateRandom()
+        let palette = Palette.generateRandom(for: controller.style)
         Palette.current = palette
         UserDefaults.standard.set(palette.id, forKey: Self.paletteKey)
         rebuildPaletteMenu()
@@ -279,7 +353,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func saveRandomPalette() {
         // Ensure there is something to save if the user hits save before the first roll.
         if Palette.randomPalette == nil {
-            _ = Palette.generateRandom()
+            _ = Palette.generateRandom(for: controller.style)
         }
         let palette = Palette.saveCurrentRandom(as: Palette.nextCustomName())
         Palette.current = palette
@@ -318,10 +392,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         let wasCurrent = Palette.deleteSaved(id: id)
         if wasCurrent {
-            applyPalette(.classic)
+            applyPalette(defaultPalette(for: controller.style))
         } else {
             rebuildPaletteMenu()
         }
+    }
+
+    @objc private func selectStyle(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String,
+              let style = TrailStyle(rawValue: raw) else { return }
+        controller.style = style
+        UserDefaults.standard.set(style.rawValue, forKey: Self.styleKey)
+        reconcilePaletteForStyle(style)
+        rebuildPaletteMenu()
     }
 
     @objc private func toggleEnabled() {

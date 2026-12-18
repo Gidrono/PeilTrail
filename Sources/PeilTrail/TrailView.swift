@@ -79,11 +79,33 @@ struct Palette: Codable {
         0x2D1B4E, 0x4A266A, 0x7B2CBF, 0xC77DFF, 0xE0AAFF, 0xFF9E00, 0xFF6D00,
     ])
 
+    /// Single-colour palettes for Line / presentation pointing. Hex values are
+    /// reused from multi-colour palettes above (calm mid-tones, not neon).
+    static let solidBlue = Palette(id: "solid-blue", name: "Solid Blue", hex: [
+        0x0077B6, // Ocean
+    ])
+    static let solidGreen = Palette(id: "solid-green", name: "Solid Green", hex: [
+        0x40916C, // Forest
+    ])
+    static let solidRed = Palette(id: "solid-red", name: "Solid Red", hex: [
+        0xC44569, // Sunset
+    ])
+    static let solidTeal = Palette(id: "solid-teal", name: "Solid Teal", hex: [
+        0x1F5F5B, // Earthy
+    ])
+    static let solidGold = Palette(id: "solid-gold", name: "Solid Gold", hex: [
+        0xD4A62A, // Earthy
+    ])
+
     static let randomID = "random"
-    static let builtIn: [Palette] = [
+    static let multiColor: [Palette] = [
         classic, earthy, sunset, fire, ocean, forest, pastel,
         aurora, sakura, cyber, matcha, honey, twilight,
     ]
+    static let solid: [Palette] = [
+        solidBlue, solidGreen, solidRed, solidTeal, solidGold,
+    ]
+    static let builtIn: [Palette] = multiColor + solid
     static var saved: [Palette] = []
     static var randomPalette: Palette?
     static var all: [Palette] { builtIn + saved }
@@ -101,23 +123,39 @@ struct Palette: Codable {
         current.colors.randomElement() ?? .systemGreen
     }
 
-    /// Harmonious 5-colour palette around a random base hue.
-    static func generateRandom() -> Palette {
-        let baseHue = CGFloat.random(in: 0..<1)
-        var hexes: [UInt32] = []
-        for i in 0..<5 {
-            let hue = (baseHue + CGFloat(i) * 0.08 + CGFloat.random(in: -0.03...0.03))
-                .truncatingRemainder(dividingBy: 1)
-            let adjustedHue = hue < 0 ? hue + 1 : hue
-            let saturation = CGFloat.random(in: 0.45...0.9)
-            let brightness = CGFloat.random(in: 0.55...0.95)
-            let color = NSColor(hue: adjustedHue, saturation: saturation, brightness: brightness, alpha: 1)
-            hexes.append(color.hexValue)
+    /// Harmonious 5-colour palette for Pixel Squares. Random is not offered in Line mode;
+    /// the `.line` branch remains only as a defensive fallback.
+    static func generateRandom(for style: TrailStyle = .pixelSquares) -> Palette {
+        let palette: Palette
+        switch style {
+        case .pixelSquares:
+            let baseHue = CGFloat.random(in: 0..<1)
+            var hexes: [UInt32] = []
+            for i in 0..<5 {
+                let hue = (baseHue + CGFloat(i) * 0.08 + CGFloat.random(in: -0.03...0.03))
+                    .truncatingRemainder(dividingBy: 1)
+                let adjustedHue = hue < 0 ? hue + 1 : hue
+                let saturation = CGFloat.random(in: 0.45...0.9)
+                let brightness = CGFloat.random(in: 0.55...0.95)
+                let color = NSColor(hue: adjustedHue, saturation: saturation, brightness: brightness, alpha: 1)
+                hexes.append(color.hexValue)
+            }
+            palette = Palette(id: randomID, name: "Random", hex: hexes)
+        case .line:
+            let source = solid.randomElement() ?? solidBlue
+            palette = Palette(id: randomID, name: "Random", hex: source.hex)
         }
-        let palette = Palette(id: randomID, name: "Random", hex: hexes)
         randomPalette = palette
         persistRandom()
         return palette
+    }
+
+    static func isMultiColorBuiltIn(_ id: String) -> Bool {
+        multiColor.contains { $0.id == id }
+    }
+
+    static func isSolidBuiltIn(_ id: String) -> Bool {
+        solid.contains { $0.id == id }
     }
 
     static func loadPersisted() {
@@ -197,6 +235,18 @@ extension NSColor {
     }
 }
 
+enum TrailStyle: String, CaseIterable {
+    case pixelSquares
+    case line
+
+    var menuTitle: String {
+        switch self {
+        case .pixelSquares: return "Pixel Squares"
+        case .line: return "Line"
+        }
+    }
+}
+
 /// Renders trail cells as short-lived layers. Core Animation drives the fade,
 /// so nothing runs on the CPU once all cells have expired.
 @MainActor
@@ -241,6 +291,53 @@ final class TrailView: NSView {
         cell.opacity = 0
         cell.add(group, forKey: "trail")
         host.addSublayer(cell)
+        CATransaction.commit()
+    }
+
+    /// Short round-capped stroke that fades and thins like a square cell.
+    func spawnLine(
+        from: CGPoint,
+        to: CGPoint,
+        color: NSColor,
+        width: CGFloat,
+        lifetime: CFTimeInterval,
+        endWidth: CGFloat
+    ) {
+        guard let host = layer else { return }
+
+        let path = CGMutablePath()
+        path.move(to: from)
+        path.addLine(to: to)
+
+        let stroke = CAShapeLayer()
+        stroke.path = path
+        stroke.strokeColor = color.cgColor
+        stroke.fillColor = nil
+        stroke.lineWidth = width
+        stroke.lineCap = .round
+        stroke.lineJoin = .round
+
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = 1
+        fade.toValue = 0
+
+        let thin = CABasicAnimation(keyPath: "lineWidth")
+        thin.fromValue = width
+        thin.toValue = endWidth
+
+        let group = CAAnimationGroup()
+        group.animations = [fade, thin]
+        group.duration = lifetime
+        group.timingFunction = CAMediaTimingFunction(name: .easeIn)
+
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        CATransaction.setCompletionBlock { [weak stroke] in
+            stroke?.removeFromSuperlayer()
+        }
+        stroke.opacity = 0
+        stroke.add(group, forKey: "trail")
+        host.addSublayer(stroke)
         CATransaction.commit()
     }
 }
