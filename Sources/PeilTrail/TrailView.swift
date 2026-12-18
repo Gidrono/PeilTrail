@@ -197,6 +197,18 @@ extension NSColor {
     }
 }
 
+enum TrailStyle: String, CaseIterable {
+    case pixelSquares
+    case line
+
+    var menuTitle: String {
+        switch self {
+        case .pixelSquares: return "Pixel Squares"
+        case .line: return "Line"
+        }
+    }
+}
+
 /// Renders trail cells as short-lived layers. Core Animation drives the fade,
 /// so nothing runs on the CPU once all cells have expired.
 @MainActor
@@ -241,6 +253,53 @@ final class TrailView: NSView {
         cell.opacity = 0
         cell.add(group, forKey: "trail")
         host.addSublayer(cell)
+        CATransaction.commit()
+    }
+
+    /// Short round-capped stroke that fades and thins like a square cell.
+    func spawnLine(
+        from: CGPoint,
+        to: CGPoint,
+        color: NSColor,
+        width: CGFloat,
+        lifetime: CFTimeInterval,
+        endWidth: CGFloat
+    ) {
+        guard let host = layer else { return }
+
+        let path = CGMutablePath()
+        path.move(to: from)
+        path.addLine(to: to)
+
+        let stroke = CAShapeLayer()
+        stroke.path = path
+        stroke.strokeColor = color.cgColor
+        stroke.fillColor = nil
+        stroke.lineWidth = width
+        stroke.lineCap = .round
+        stroke.lineJoin = .round
+
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = 1
+        fade.toValue = 0
+
+        let thin = CABasicAnimation(keyPath: "lineWidth")
+        thin.fromValue = width
+        thin.toValue = endWidth
+
+        let group = CAAnimationGroup()
+        group.animations = [fade, thin]
+        group.duration = lifetime
+        group.timingFunction = CAMediaTimingFunction(name: .easeIn)
+
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        CATransaction.setCompletionBlock { [weak stroke] in
+            stroke?.removeFromSuperlayer()
+        }
+        stroke.opacity = 0
+        stroke.add(group, forKey: "trail")
+        host.addSublayer(stroke)
         CATransaction.commit()
     }
 }

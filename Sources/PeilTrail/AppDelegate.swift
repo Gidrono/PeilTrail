@@ -5,6 +5,7 @@ import ServiceManagement
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private static let enabledKey = "PeilTrailEnabled"
     private static let paletteKey = "PeilTrailPalette"
+    private static let styleKey = "PeilTrailStyle"
 
     private var statusItem: NSStatusItem!
     private var overlays: OverlayManager!
@@ -12,6 +13,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private let enabledItem = NSMenuItem(title: "Enabled", action: #selector(toggleEnabled), keyEquivalent: "")
     private let loginItem = NSMenuItem(title: "Launch at Login", action: #selector(toggleLaunchAtLogin), keyEquivalent: "")
+    private var styleMenu: NSMenu!
+    private var styleItems: [NSMenuItem] = []
     private var paletteMenu: NSMenu!
     private var paletteItems: [NSMenuItem] = []
     private var paletteRowViews: [PaletteRowView] = []
@@ -23,6 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         UserDefaults.standard.register(defaults: [
             Self.enabledKey: true,
             Self.paletteKey: Palette.classic.id,
+            Self.styleKey: TrailStyle.pixelSquares.rawValue,
         ])
         Palette.loadPersisted()
         let savedPalette = UserDefaults.standard.string(forKey: Self.paletteKey) ?? ""
@@ -35,6 +39,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         overlays = OverlayManager()
         controller = TrailController(overlays: overlays)
         controller.isEnabled = UserDefaults.standard.bool(forKey: Self.enabledKey)
+        let savedStyle = UserDefaults.standard.string(forKey: Self.styleKey) ?? ""
+        controller.style = TrailStyle(rawValue: savedStyle) ?? .pixelSquares
         controller.start()
 
         setUpStatusItem()
@@ -76,6 +82,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(enabledItem)
         loginItem.target = self
         menu.addItem(loginItem)
+
+        styleMenu = NSMenu()
+        styleItems = TrailStyle.allCases.map { style in
+            let item = NSMenuItem(title: style.menuTitle, action: #selector(selectStyle(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = style.rawValue
+            styleMenu.addItem(item)
+            return item
+        }
+        let styleItem = NSMenuItem(title: "Trail Style", action: nil, keyEquivalent: "")
+        styleItem.submenu = styleMenu
+        menu.addItem(styleItem)
 
         paletteMenu = NSMenu()
         let paletteItem = NSMenuItem(title: "Palette", action: nil, keyEquivalent: "")
@@ -179,6 +197,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func refreshMenuState() {
         enabledItem.state = controller.isEnabled ? .on : .off
         loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        for item in styleItems {
+            item.state = item.representedObject as? String == controller.style.rawValue ? .on : .off
+        }
         for item in paletteItems {
             guard item.view == nil else { continue }
             item.state = item.representedObject as? String == Palette.current.id ? .on : .off
@@ -322,6 +343,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else {
             rebuildPaletteMenu()
         }
+    }
+
+    @objc private func selectStyle(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String,
+              let style = TrailStyle(rawValue: raw) else { return }
+        controller.style = style
+        UserDefaults.standard.set(style.rawValue, forKey: Self.styleKey)
+        refreshMenuState()
     }
 
     @objc private func toggleEnabled() {

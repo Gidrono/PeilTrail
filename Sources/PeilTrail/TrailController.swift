@@ -10,11 +10,13 @@ final class TrailController {
     var isEnabled = true {
         didSet {
             if !isEnabled {
-                lastPoint = nil
+                endStroke()
                 stopMousePolling()
             }
         }
     }
+
+    var style: TrailStyle = .pixelSquares
 
     private let overlays: OverlayManager
     private var localMonitor: Any?
@@ -22,6 +24,8 @@ final class TrailController {
     private var mouseTimer: Timer?
     private var lastPoint: NSPoint?
     private var lastSpawn: [GridPoint: CFTimeInterval] = [:]
+    /// One solid colour for the current ⌘-held stroke in Line mode.
+    private var strokeColor: NSColor?
 
     private let gridSize: CGFloat = 12
     private let cellInset: CGFloat = 1.5
@@ -31,6 +35,11 @@ final class TrailController {
     private let sparkleSpread = 3
     /// Jumps longer than this (e.g. warping across displays) aren't interpolated.
     private let maxInterpolatedDistance: CGFloat = 1500
+
+    /// Line stroke starts thick near the cursor and thins as segments age/fade.
+    private let lineWidth: CGFloat = 10
+    private let lineEndWidthFactor: CGFloat = 0.25
+    private let lineStepSize: CGFloat = 4
 
     /// Low-rate poll for ⌘ while idle. Avoids Accessibility / global monitors
     /// (incompatible with App Sandbox) and keeps CPU near zero when not drawing.
@@ -78,7 +87,7 @@ final class TrailController {
     /// while drawing — fine for a 12 px grid trail.
     private func pollCommandKey() {
         guard isEnabled, NSEvent.modifierFlags.contains(.command) else {
-            lastPoint = nil
+            endStroke()
             stopMousePolling()
             return
         }
@@ -103,9 +112,14 @@ final class TrailController {
         mouseTimer = nil
     }
 
+    private func endStroke() {
+        lastPoint = nil
+        strokeColor = nil
+    }
+
     private func pollMouse() {
         guard isEnabled, NSEvent.modifierFlags.contains(.command) else {
-            lastPoint = nil
+            endStroke()
             stopMousePolling()
             return
         }
@@ -121,7 +135,7 @@ final class TrailController {
         // NSEvent.modifierFlags reflects the live hardware state, which is more
         // reliable than the flags attached to locally observed mouse events.
         guard isEnabled, NSEvent.modifierFlags.contains(.command) else {
-            lastPoint = nil
+            endStroke()
             stopMousePolling()
             return
         }
@@ -134,6 +148,15 @@ final class TrailController {
     }
 
     private func trace(from start: NSPoint, to end: NSPoint) {
+        switch style {
+        case .pixelSquares:
+            traceSquares(from: start, to: end)
+        case .line:
+            traceLine(from: start, to: end)
+        }
+    }
+
+    private func traceSquares(from start: NSPoint, to end: NSPoint) {
         let dx = end.x - start.x
         let dy = end.y - start.y
         let distance = hypot(dx, dy)
@@ -152,6 +175,47 @@ final class TrailController {
 
         if lastSpawn.count > 2000 {
             lastSpawn = lastSpawn.filter { now - $0.value < revisitInterval }
+        }
+    }
+
+    /// Continuous round-capped segments; age-based fade+thin creates a comet taper.
+    private func traceLine(from start: NSPoint, to end: NSPoint) {
+        let dx = end.x - start.x
+        let dy = end.y - start.y
+        let distance = hypot(dx, dy)
+
+        if strokeColor == nil {
+            strokeColor = Palette.random()
+        }
+        let color = strokeColor ?? .systemRed
+
+        guard distance > 0 else { return }
+        guard distance <= maxInterpolatedDistance else {
+            overlays.spawnLine(
+                from: end,
+                to: end,
+                color: color,
+                width: lineWidth,
+                lifetime: lifetime,
+                endWidth: lineWidth * lineEndWidthFactor
+            )
+            return
+        }
+
+        let steps = max(1, Int((distance / lineStepSize).rounded(.up)))
+        var previous = start
+        for i in 1...steps {
+            let t = CGFloat(i) / CGFloat(steps)
+            let point = NSPoint(x: start.x + dx * t, y: start.y + dy * t)
+            overlays.spawnLine(
+                from: previous,
+                to: point,
+                color: color,
+                width: lineWidth,
+                lifetime: lifetime,
+                endWidth: lineWidth * lineEndWidthFactor
+            )
+            previous = point
         }
     }
 
