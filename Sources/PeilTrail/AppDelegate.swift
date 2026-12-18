@@ -36,14 +36,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.style = TrailStyle(rawValue: savedStyle) ?? .pixelSquares
 
         let savedPalette = UserDefaults.standard.string(forKey: Self.paletteKey) ?? ""
-        if savedPalette == Palette.randomID {
+        // Random is Pixel Squares–only; ignore a stored Random id when starting in Line.
+        if savedPalette == Palette.randomID, controller.style == .pixelSquares {
             let existing = Palette.randomPalette
-            let needsLineSolid = controller.style == .line && (existing?.hex.count ?? 0) != 1
-            let needsPixelMulti = controller.style == .pixelSquares && (existing?.hex.count ?? 0) < 2
-            if let existing, !needsLineSolid, !needsPixelMulti {
+            let needsPixelMulti = (existing?.hex.count ?? 0) < 2
+            if let existing, !needsPixelMulti {
                 Palette.current = existing
             } else {
-                Palette.current = Palette.generateRandom(for: controller.style)
+                Palette.current = Palette.generateRandom(for: .pixelSquares)
             }
         } else if let named = Palette.named(savedPalette), paletteVisible(named, for: controller.style) {
             Palette.current = named
@@ -140,58 +140,62 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             addBuiltInPaletteItem(palette)
         }
 
-        paletteMenu.addItem(.separator())
-
-        let random = Palette.randomPalette
-        let randomItem = NSMenuItem()
-        let randomRowView = PaletteRowView(
-            title: "Random",
-            swatch: random.map { swatchImage(for: $0) },
-            isSelected: Palette.current.id == Palette.randomID,
-            actions: [
-                .init(image: Self.floppyDiskIcon(), tooltip: "Save palette", handler: { [weak self] in
-                    self?.saveRandomPalette()
-                }),
-            ]
-        )
-        randomRowView.onSelect = { [weak self] in
-            self?.rerollRandom()
-        }
-        randomItem.view = randomRowView
-        randomItem.representedObject = Palette.randomID
-        paletteMenu.addItem(randomItem)
-        paletteItems.append(randomItem)
-        paletteRowViews.append(randomRowView)
-        randomRow = randomRowView
-
-        if !Palette.saved.isEmpty {
+        // Random and user-saved palettes are Pixel Squares–only.
+        // Line menu shows solid built-ins only.
+        if style == .pixelSquares {
             paletteMenu.addItem(.separator())
-            for palette in Palette.saved {
-                let item = NSMenuItem()
-                let paletteID = palette.id
-                let row = PaletteRowView(
-                    title: palette.name,
-                    swatch: swatchImage(for: palette),
-                    isSelected: Palette.current.id == paletteID,
-                    actions: [
-                        .init(symbol: "pencil", tooltip: "Rename", handler: { [weak self] in
-                            self?.beginInlineRename(id: paletteID)
-                        }),
-                        .init(symbol: "trash", tooltip: "Delete", handler: { [weak self] in
-                            self?.deleteSavedPalette(id: paletteID)
-                        }),
-                    ]
-                )
-                row.onSelect = { [weak self] in
-                    guard self?.editingPaletteID == nil else { return }
-                    self?.applyPalette(id: paletteID)
-                    self?.paletteMenu.cancelTracking()
+
+            let random = Palette.randomPalette
+            let randomItem = NSMenuItem()
+            let randomRowView = PaletteRowView(
+                title: "Random",
+                swatch: random.map { swatchImage(for: $0) },
+                isSelected: Palette.current.id == Palette.randomID,
+                actions: [
+                    .init(image: Self.floppyDiskIcon(), tooltip: "Save palette", handler: { [weak self] in
+                        self?.saveRandomPalette()
+                    }),
+                ]
+            )
+            randomRowView.onSelect = { [weak self] in
+                self?.rerollRandom()
+            }
+            randomItem.view = randomRowView
+            randomItem.representedObject = Palette.randomID
+            paletteMenu.addItem(randomItem)
+            paletteItems.append(randomItem)
+            paletteRowViews.append(randomRowView)
+            randomRow = randomRowView
+
+            if !Palette.saved.isEmpty {
+                paletteMenu.addItem(.separator())
+                for palette in Palette.saved {
+                    let item = NSMenuItem()
+                    let paletteID = palette.id
+                    let row = PaletteRowView(
+                        title: palette.name,
+                        swatch: swatchImage(for: palette),
+                        isSelected: Palette.current.id == paletteID,
+                        actions: [
+                            .init(symbol: "pencil", tooltip: "Rename", handler: { [weak self] in
+                                self?.beginInlineRename(id: paletteID)
+                            }),
+                            .init(symbol: "trash", tooltip: "Delete", handler: { [weak self] in
+                                self?.deleteSavedPalette(id: paletteID)
+                            }),
+                        ]
+                    )
+                    row.onSelect = { [weak self] in
+                        guard self?.editingPaletteID == nil else { return }
+                        self?.applyPalette(id: paletteID)
+                        self?.paletteMenu.cancelTracking()
+                    }
+                    item.view = row
+                    item.representedObject = paletteID
+                    paletteMenu.addItem(item)
+                    paletteItems.append(item)
+                    paletteRowViews.append(row)
                 }
-                item.view = row
-                item.representedObject = paletteID
-                paletteMenu.addItem(item)
-                paletteItems.append(item)
-                paletteRowViews.append(row)
             }
         }
 
@@ -207,12 +211,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// Built-ins are style-specific; Random and user-saved palettes stay available.
+    /// Built-ins are style-specific. Random and user-saved palettes are Pixel Squares–only.
     private func paletteVisible(_ palette: Palette, for style: TrailStyle) -> Bool {
-        if palette.id == Palette.randomID { return true }
-        if Palette.saved.contains(where: { $0.id == palette.id }) { return true }
         switch style {
         case .pixelSquares:
+            if palette.id == Palette.randomID { return true }
+            if Palette.saved.contains(where: { $0.id == palette.id }) { return true }
             return Palette.isMultiColorBuiltIn(palette.id)
         case .line:
             return Palette.isSolidBuiltIn(palette.id)
@@ -226,14 +230,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// When Trail Style changes, drop built-ins that don't belong and reshape Random.
+    /// When Trail Style changes, drop palettes that don't belong (including Random/Saved on Line).
     private func reconcilePaletteForStyle(_ style: TrailStyle) {
-        let id = Palette.current.id
-        if id == Palette.randomID {
-            Palette.current = Palette.generateRandom(for: style)
-            UserDefaults.standard.set(Palette.randomID, forKey: Self.paletteKey)
-            return
-        }
         if paletteVisible(Palette.current, for: style) { return }
         let fallback = defaultPalette(for: style)
         Palette.current = fallback

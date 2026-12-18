@@ -123,7 +123,8 @@ struct Palette: Codable {
         current.colors.randomElement() ?? .systemGreen
     }
 
-    /// Pixel Squares: harmonious 5-colour palette. Line: one solid from the Line set.
+    /// Harmonious 5-colour palette for Pixel Squares. Random is not offered in Line mode;
+    /// the `.line` branch remains only as a defensive fallback.
     static func generateRandom(for style: TrailStyle = .pixelSquares) -> Palette {
         let palette: Palette
         switch style {
