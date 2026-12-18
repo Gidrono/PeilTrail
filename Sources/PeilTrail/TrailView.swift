@@ -79,11 +79,33 @@ struct Palette: Codable {
         0x2D1B4E, 0x4A266A, 0x7B2CBF, 0xC77DFF, 0xE0AAFF, 0xFF9E00, 0xFF6D00,
     ])
 
+    /// Single-colour palettes for Line / presentation pointing. Hex values are
+    /// reused from multi-colour palettes above (calm mid-tones, not neon).
+    static let solidBlue = Palette(id: "solid-blue", name: "Solid Blue", hex: [
+        0x0077B6, // Ocean
+    ])
+    static let solidGreen = Palette(id: "solid-green", name: "Solid Green", hex: [
+        0x40916C, // Forest
+    ])
+    static let solidRed = Palette(id: "solid-red", name: "Solid Red", hex: [
+        0xC44569, // Sunset
+    ])
+    static let solidTeal = Palette(id: "solid-teal", name: "Solid Teal", hex: [
+        0x1F5F5B, // Earthy
+    ])
+    static let solidGold = Palette(id: "solid-gold", name: "Solid Gold", hex: [
+        0xD4A62A, // Earthy
+    ])
+
     static let randomID = "random"
-    static let builtIn: [Palette] = [
+    static let multiColor: [Palette] = [
         classic, earthy, sunset, fire, ocean, forest, pastel,
         aurora, sakura, cyber, matcha, honey, twilight,
     ]
+    static let solid: [Palette] = [
+        solidBlue, solidGreen, solidRed, solidTeal, solidGold,
+    ]
+    static let builtIn: [Palette] = multiColor + solid
     static var saved: [Palette] = []
     static var randomPalette: Palette?
     static var all: [Palette] { builtIn + saved }

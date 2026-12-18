@@ -118,13 +118,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         paletteRowViews.removeAll()
         randomRow = nil
 
-        for palette in Palette.builtIn {
-            let item = NSMenuItem(title: palette.name, action: #selector(selectPalette(_:)), keyEquivalent: "")
-            item.target = self
-            item.image = swatchImage(for: palette)
-            item.representedObject = palette.id
-            paletteMenu.addItem(item)
-            paletteItems.append(item)
+        for palette in Palette.multiColor {
+            addBuiltInPaletteItem(palette)
+        }
+
+        paletteMenu.addItem(.separator())
+
+        for palette in Palette.solid {
+            addBuiltInPaletteItem(palette)
         }
 
         paletteMenu.addItem(.separator())
@@ -248,6 +249,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         image.isTemplate = true
         return image
+    }
+
+    private func addBuiltInPaletteItem(_ palette: Palette) {
+        let item = NSMenuItem(title: palette.name, action: #selector(selectPalette(_:)), keyEquivalent: "")
+        item.target = self
+        item.image = swatchImage(for: palette)
+        item.representedObject = palette.id
+        paletteMenu.addItem(item)
+        paletteItems.append(item)
     }
 
     private func swatchImage(for palette: Palette) -> NSImage {

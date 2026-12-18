@@ -24,8 +24,9 @@ final class TrailController {
     private var mouseTimer: Timer?
     private var lastPoint: NSPoint?
     private var lastSpawn: [GridPoint: CFTimeInterval] = [:]
-    /// One solid colour for the current ⌘-held stroke in Line mode.
+    /// Sticky Line colour: kept across ⌘ releases until the palette changes.
     private var strokeColor: NSColor?
+    private var strokePaletteID: String?
 
     private let gridSize: CGFloat = 12
     private let cellInset: CGFloat = 1.5
@@ -114,7 +115,7 @@ final class TrailController {
 
     private func endStroke() {
         lastPoint = nil
-        strokeColor = nil
+        // Line mode keeps strokeColor across ⌘ holds; see ensureStrokeColor().
     }
 
     private func pollMouse() {
@@ -184,10 +185,7 @@ final class TrailController {
         let dy = end.y - start.y
         let distance = hypot(dx, dy)
 
-        if strokeColor == nil {
-            strokeColor = Palette.random()
-        }
-        let color = strokeColor ?? .systemRed
+        let color = ensureStrokeColor()
 
         guard distance > 0 else { return }
         guard distance <= maxInterpolatedDistance else {
@@ -217,6 +215,22 @@ final class TrailController {
             )
             previous = point
         }
+    }
+
+    /// Picks a Line colour once per palette selection. Solid palettes have one
+    /// colour; multi-colour palettes pick once and stick until the user changes
+    /// palette. Pixel Squares still call `Palette.random()` per cell.
+    private func ensureStrokeColor() -> NSColor {
+        let paletteID = Palette.current.id
+        if let strokeColor, strokePaletteID == paletteID {
+            return strokeColor
+        }
+        // Prefer the first colour so solid palettes are deterministic; multi-colour
+        // Line strokes also stay stable across ⌘ holds instead of re-rolling.
+        let color = Palette.current.colors.first ?? Palette.random()
+        strokeColor = color
+        strokePaletteID = paletteID
+        return color
     }
 
     private func cell(at point: NSPoint) -> GridPoint {
