@@ -123,23 +123,38 @@ struct Palette: Codable {
         current.colors.randomElement() ?? .systemGreen
     }
 
-    /// Harmonious 5-colour palette around a random base hue.
-    static func generateRandom() -> Palette {
-        let baseHue = CGFloat.random(in: 0..<1)
-        var hexes: [UInt32] = []
-        for i in 0..<5 {
-            let hue = (baseHue + CGFloat(i) * 0.08 + CGFloat.random(in: -0.03...0.03))
-                .truncatingRemainder(dividingBy: 1)
-            let adjustedHue = hue < 0 ? hue + 1 : hue
-            let saturation = CGFloat.random(in: 0.45...0.9)
-            let brightness = CGFloat.random(in: 0.55...0.95)
-            let color = NSColor(hue: adjustedHue, saturation: saturation, brightness: brightness, alpha: 1)
-            hexes.append(color.hexValue)
+    /// Pixel Squares: harmonious 5-colour palette. Line: one solid from the Line set.
+    static func generateRandom(for style: TrailStyle = .pixelSquares) -> Palette {
+        let palette: Palette
+        switch style {
+        case .pixelSquares:
+            let baseHue = CGFloat.random(in: 0..<1)
+            var hexes: [UInt32] = []
+            for i in 0..<5 {
+                let hue = (baseHue + CGFloat(i) * 0.08 + CGFloat.random(in: -0.03...0.03))
+                    .truncatingRemainder(dividingBy: 1)
+                let adjustedHue = hue < 0 ? hue + 1 : hue
+                let saturation = CGFloat.random(in: 0.45...0.9)
+                let brightness = CGFloat.random(in: 0.55...0.95)
+                let color = NSColor(hue: adjustedHue, saturation: saturation, brightness: brightness, alpha: 1)
+                hexes.append(color.hexValue)
+            }
+            palette = Palette(id: randomID, name: "Random", hex: hexes)
+        case .line:
+            let source = solid.randomElement() ?? solidBlue
+            palette = Palette(id: randomID, name: "Random", hex: source.hex)
         }
-        let palette = Palette(id: randomID, name: "Random", hex: hexes)
         randomPalette = palette
         persistRandom()
         return palette
+    }
+
+    static func isMultiColorBuiltIn(_ id: String) -> Bool {
+        multiColor.contains { $0.id == id }
+    }
+
+    static func isSolidBuiltIn(_ id: String) -> Bool {
+        solid.contains { $0.id == id }
     }
 
     static func loadPersisted() {
