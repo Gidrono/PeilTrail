@@ -8,6 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private static let styleKey = "PeilTrailStyle"
     private static let lineWidthKey = "PeilTrailLineWidth"
     private static let lastLinePaletteKey = "PeilTrailLastLinePalette"
+    private static let persistLineKey = "PeilTrailPersistLine"
 
     private var statusItem: NSStatusItem!
     private var overlays: OverlayManager!
@@ -15,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private let enabledItem = NSMenuItem(title: "Enabled", action: #selector(toggleEnabled), keyEquivalent: "")
     private let loginItem = NSMenuItem(title: "Launch at Login", action: #selector(toggleLaunchAtLogin), keyEquivalent: "")
+    private let persistLineItem = NSMenuItem(title: "Keep Line While \u{2318} Held", action: #selector(togglePersistLine), keyEquivalent: "")
     private var styleMenu: NSMenu!
     private var styleItems: [NSMenuItem] = []
     private var widthMenu: NSMenu!
@@ -33,6 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Self.paletteKey: Palette.classic.id,
             Self.styleKey: TrailStyle.pixelSquares.rawValue,
             Self.lineWidthKey: LineWidth.medium.rawValue,
+            Self.persistLineKey: false,
         ])
         Palette.loadPersisted()
         overlays = OverlayManager()
@@ -42,6 +45,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.style = TrailStyle(rawValue: savedStyle) ?? .pixelSquares
         let savedWidth = UserDefaults.standard.string(forKey: Self.lineWidthKey) ?? ""
         controller.lineWidthOption = LineWidth(rawValue: savedWidth) ?? .medium
+        controller.persistLineUntilRelease = UserDefaults.standard.bool(forKey: Self.persistLineKey)
 
         let savedPalette = UserDefaults.standard.string(forKey: Self.paletteKey) ?? ""
         // Random is Pixel Squares–only; ignore a stored Random id when starting in Line.
@@ -103,6 +107,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(enabledItem)
         loginItem.target = self
         menu.addItem(loginItem)
+        persistLineItem.target = self
+        menu.addItem(persistLineItem)
 
         styleMenu = NSMenu()
         styleItems = TrailStyle.allCases.map { style in
@@ -277,6 +283,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         for item in styleItems {
             item.state = item.representedObject as? String == controller.style.rawValue ? .on : .off
         }
+        persistLineItem.isHidden = controller.style != .line
+        persistLineItem.state = controller.persistLineUntilRelease ? .on : .off
         widthMenuItem.isHidden = controller.style != .line
         for item in widthItems {
             item.state = item.representedObject as? String == controller.lineWidthOption.rawValue ? .on : .off
@@ -455,6 +463,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         UserDefaults.standard.set(width.rawValue, forKey: Self.lineWidthKey)
         refreshMenuState()
     }
+
+    @objc private func togglePersistLine() {
+        controller.persistLineUntilRelease.toggle()
+        UserDefaults.standard.set(controller.persistLineUntilRelease, forKey: Self.persistLineKey)
+        refreshMenuState()
+    }
+
 
     @objc private func toggleEnabled() {
         controller.isEnabled.toggle()

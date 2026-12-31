@@ -271,11 +271,13 @@ enum LineWidth: String, CaseIterable {
 
 /// One sampled point of the Line trail in global screen coordinates.
 /// `startsNewStroke` separates distinct ⌘ holds (or display jumps) so the
-/// renderer never connects two unrelated strokes.
+/// renderer never connects two unrelated strokes. `releaseTime` is set when ⌘
+/// is released in persistent mode so the whole stroke fades together.
 struct TrailPoint {
     let point: CGPoint
     let time: CFTimeInterval
     let startsNewStroke: Bool
+    var releaseTime: CFTimeInterval? = nil
 }
 
 /// Pixel Squares are short-lived CA layers (Core Animation drives their fade,

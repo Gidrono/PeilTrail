@@ -43,6 +43,9 @@ final class TrailController {
     /// Jumps longer than this (e.g. warping across displays) aren't interpolated.
     private let maxInterpolatedDistance: CGFloat = 1500
 
+    /// Opt-in: keep the Line stroke at full opacity/width until ⌘ is released.
+    var persistLineUntilRelease = false
+    private let persistReleaseFade: CFTimeInterval = 0.20
     /// Line stroke thickness selected in the menu; tapers as it ages/fades.
     var lineWidthOption: LineWidth = .medium
     private let lineEndWidthFactor: CGFloat = 0.35
@@ -158,6 +161,13 @@ final class TrailController {
 
     private func endStroke() {
         lastPoint = nil
+        if persistLineUntilRelease, !linePoints.isEmpty {
+            let released = CACurrentMediaTime()
+            // Only stamp points not already fading from an earlier release.
+            for i in 0..<linePoints.count where linePoints[i].releaseTime == nil {
+                linePoints[i].releaseTime = released
+            }
+        }
         flushDebug()
         // Line mode keeps strokeColor across ⌘ holds; see ensureStrokeColor().
     }
@@ -235,8 +245,9 @@ final class TrailController {
         let startsNewStroke = lastPoint == nil || isWarp
 
         let now = CACurrentMediaTime()
+        let minStep: CGFloat = persistLineUntilRelease ? 1.5 : 0.5
         if let last = linePoints.last, !startsNewStroke,
-           hypot(last.point.x - end.x, last.point.y - end.y) < 0.5 {
+           hypot(last.point.x - end.x, last.point.y - end.y) < minStep {
             startLineTimerIfNeeded()
             return
         }
@@ -265,7 +276,15 @@ final class TrailController {
 
     private func tickLine() {
         let now = CACurrentMediaTime()
-        linePoints.removeAll { now - $0.time >= lifetime }
+        if persistLineUntilRelease {
+            // Points still held by ⌘ never expire; released points fade in a wave.
+            linePoints.removeAll { point in
+                guard let released = point.releaseTime else { return false }
+                return now - released >= persistReleaseFade
+            }
+        } else {
+            linePoints.removeAll { now - $0.time >= lifetime }
+        }
         if linePoints.isEmpty {
             clearLine()
         } else {
@@ -275,12 +294,23 @@ final class TrailController {
     }
 
     private func updateLine(now: CFTimeInterval) {
+        // In persistent mode, map each point's age to its ⌘-release time (or 0
+        // while still held) so TrailView's fade/taper applies uniformly.
+        let points = persistLineUntilRelease
+            ? linePoints.map { point in
+                TrailPoint(
+                    point: point.point,
+                    time: point.releaseTime ?? now,
+                    startsNewStroke: point.startsNewStroke
+                )
+            }
+            : linePoints
         overlays.renderLine(
-            points: linePoints,
+            points: points,
             color: ensureStrokeColor(),
             now: now,
             width: lineWidthOption.points,
-            lifetime: lifetime,
+            lifetime: persistLineUntilRelease ? persistReleaseFade : lifetime,
             endWidthFactor: lineEndWidthFactor
         )
     }
