@@ -48,7 +48,7 @@ Hold ⌘ to point things out on screen: in a Zoom or Meet screen share, a code r
 ## Features
 
 - Hold ⌘ and move the mouse to leave a trail (Classic greens, blue, purple and pink by default). Let go and the trail fades away.
-- **Trail Style** in the menu bar: **Pixel Squares** (default) or **Line** — a smooth continuous stroke that thins as it fades, good for presentations and screen shares. **Line Width** offers **Bold** (default), **Medium**, and **Thin**.
+- **Trail Style** in the menu bar: **Pixel Squares** (default) or **Line** — a smooth continuous stroke that thins as it fades, good for presentations and screen shares. **Line Width** offers **Thin**, **Medium** (default), and **Bold**.
 - Pick from colour palettes in the menu bar. **Pixel Squares** shows the multi-colour set (Classic, Earthy, Sunset, Fire, Ocean, Forest, Pastel, Aurora, Sakura, Cyber, Matcha, Honey, Twilight) plus **Random** and any saved custom palettes. **Line** shows only the solid built-ins (**Solid Blue / Green / Red / Teal / Gold**) — no Random or Saved. In Line mode the trail keeps one colour across ⌘ strokes until you change palette. Pixel Squares still pick from the palette per square.
 - Pixel squares fade and shrink after ~600 ms, with small "sparkle" squares scattered around the path. Line strokes fade and thin on the same timing.
 - Works on every display and Space, including over full-screen apps.
