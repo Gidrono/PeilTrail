@@ -16,12 +16,18 @@ final class TrailController {
         }
     }
 
-    var style: TrailStyle = .pixelSquares
+    var style: TrailStyle = .pixelSquares {
+        didSet {
+            if style != .line { clearLine() }
+        }
+    }
 
     private let overlays: OverlayManager
     private var localMonitor: Any?
     private var flagsTimer: Timer?
     private var mouseTimer: Timer?
+    private var lineTimer: Timer?
+    private var linePoints: [TrailPoint] = []
     private var lastPoint: NSPoint?
     private var lastSpawn: [GridPoint: CFTimeInterval] = [:]
     /// Sticky Line colour: kept across ⌘ releases until the palette changes.
@@ -37,22 +43,71 @@ final class TrailController {
     /// Jumps longer than this (e.g. warping across displays) aren't interpolated.
     private let maxInterpolatedDistance: CGFloat = 1500
 
-    /// Line stroke starts thick near the cursor and thins as segments age/fade.
-    private let lineWidth: CGFloat = 10
-    private let lineEndWidthFactor: CGFloat = 0.25
-    private let lineStepSize: CGFloat = 4
+    /// Opt-in: keep the Line stroke at full opacity/width until ⌘ is released.
+    var persistLineUntilRelease = false
+    /// How a held Line fades after ⌘ is released (opt-in via Keep Line menu).
+    var releaseFade: LineReleaseFade = .instant
+    private let instantReleaseFade: CFTimeInterval = 0.20
+    private let waveReleaseFade: CFTimeInterval = 0.22
+    private let waveReleaseStagger: CFTimeInterval = 0.22
+
+    private var effectiveReleaseFade: CFTimeInterval {
+        switch releaseFade {
+        case .instant: return instantReleaseFade
+        case .wave: return waveReleaseFade
+        }
+    }
+    /// Line stroke thickness selected in the menu; tapers as it ages/fades.
+    var lineWidthOption: LineWidth = .medium
+    private let lineEndWidthFactor: CGFloat = 0.35
+    /// Rendering runs at display rate, decoupled from the 120 Hz input sampler so
+    /// heavy frames can never starve mouse sampling during fast hand sweeps.
+    private let lineRenderInterval: TimeInterval = 1.0 / 60.0
 
     /// Low-rate poll for ⌘ while idle. Avoids Accessibility / global monitors
     /// (incompatible with App Sandbox) and keeps CPU near zero when not drawing.
     private let flagsPollInterval: TimeInterval = 0.1
-    /// Display-rate poll for mouse location while ⌘ is held.
-    private let mousePollInterval: TimeInterval = 1.0 / 60.0
+    /// High-rate poll for mouse location while ⌘ is held. Zero tolerance avoids
+    /// timer coalescing, which would widen the gaps between circle samples.
+    private let mousePollInterval: TimeInterval = 1.0 / 120.0
+
+    /// Optional input diagnostics (UserDefaults "PTDebugInput", off by default).
+    /// "PTDisableCoalescing" toggles NSEvent.isMouseCoalescingEnabled for A/B.
+    private static let debugFlag = "PTDebugInput"
+    private static let debugURL = FileManager.default.temporaryDirectory.appendingPathComponent("peiltrail_input.csv")
+    private var debugBuffer: [String] = []
+    private var debugEnabled: Bool { UserDefaults.standard.bool(forKey: Self.debugFlag) }
+
+    private func logDebug(_ kind: String, _ x: CGFloat = 0, _ y: CGFloat = 0, extra: String = "") {
+        guard debugEnabled else { return }
+        let row = String(format: "%@,%.6f,%.2f,%.2f,%@", kind, CACurrentMediaTime(), x, y, extra)
+        debugBuffer.append(row)
+        if debugBuffer.count >= 64 { flushDebug() }
+    }
+
+    private func flushDebug() {
+        guard !debugBuffer.isEmpty else { return }
+        let text = debugBuffer.joined(separator: "\n") + "\n"
+        debugBuffer.removeAll()
+        guard debugEnabled else { return }
+        if let handle = try? FileHandle(forWritingTo: Self.debugURL) {
+            handle.seekToEndOfFile()
+            handle.write(Data(text.utf8))
+            try? handle.close()
+        } else {
+            try? text.write(to: Self.debugURL, atomically: true, encoding: .utf8)
+        }
+    }
 
     init(overlays: OverlayManager) {
         self.overlays = overlays
     }
 
     func start() {
+        if UserDefaults.standard.bool(forKey: "PTDisableCoalescing") {
+            NSEvent.isMouseCoalescingEnabled = false
+        }
+        logDebug("config", extra: "coalescing=\(NSEvent.isMouseCoalescingEnabled)")
         // Local monitor still covers events delivered to this process (e.g. while
         // a menu is open). Global monitors need Accessibility and are unavailable
         // in the App Sandbox, so background drawing uses polling instead.
@@ -80,6 +135,8 @@ final class TrailController {
         flagsTimer?.invalidate()
         flagsTimer = nil
         stopMousePolling()
+        clearLine()
+        flushDebug()
     }
 
     /// While ⌘ is down, raise the poll rate to track the cursor; otherwise stay
@@ -103,7 +160,7 @@ final class TrailController {
         let mouse = Timer(timeInterval: mousePollInterval, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.pollMouse() }
         }
-        mouse.tolerance = mousePollInterval * 0.2
+        mouse.tolerance = 0
         RunLoop.main.add(mouse, forMode: .common)
         mouseTimer = mouse
     }
@@ -115,6 +172,19 @@ final class TrailController {
 
     private func endStroke() {
         lastPoint = nil
+        if persistLineUntilRelease, !linePoints.isEmpty {
+            let released = CACurrentMediaTime()
+            // Only stamp the active (unreleased) run; older fading runs keep theirs.
+            var runStart = linePoints.count - 1
+            while runStart > 0 && !linePoints[runStart].startsNewStroke { runStart -= 1 }
+            let span = CGFloat(max(1, linePoints.count - 1 - runStart))
+            for i in runStart..<linePoints.count where linePoints[i].releaseTime == nil {
+                let progress = CGFloat(i - runStart) / span
+                let delay = releaseFade == .wave ? Double(progress) * waveReleaseStagger : 0
+                linePoints[i].releaseTime = released + delay
+            }
+        }
+        flushDebug()
         // Line mode keeps strokeColor across ⌘ holds; see ensureStrokeColor().
     }
 
@@ -125,6 +195,7 @@ final class TrailController {
             return
         }
         let point = NSEvent.mouseLocation
+        logDebug("poll", point.x, point.y)
         if let lastPoint, lastPoint.x == point.x, lastPoint.y == point.y {
             return
         }
@@ -144,6 +215,7 @@ final class TrailController {
         guard event.type != .flagsChanged else { return }
 
         let point = NSEvent.mouseLocation
+        logDebug("event", point.x, point.y, extra: "type=\(event.type.rawValue)")
         trace(from: lastPoint ?? point, to: point)
         lastPoint = point
     }
@@ -179,42 +251,84 @@ final class TrailController {
         }
     }
 
-    /// Continuous round-capped segments; age-based fade+thin creates a comet taper.
+    /// Append exact cursor samples to one continuous path — no positional lag.
+    /// Centripetal Catmull-Rom in TrailView provides the light curvature
+    /// stabilisation; 120 Hz sampling keeps fast hand circles smooth.
     private func traceLine(from start: NSPoint, to end: NSPoint) {
-        let dx = end.x - start.x
-        let dy = end.y - start.y
-        let distance = hypot(dx, dy)
+        let distance = hypot(end.x - start.x, end.y - start.y)
+        let isWarp = distance > maxInterpolatedDistance
+        if isWarp { linePoints.removeAll() }
+        let startsNewStroke = lastPoint == nil || isWarp
 
-        let color = ensureStrokeColor()
-
-        guard distance > 0 else { return }
-        guard distance <= maxInterpolatedDistance else {
-            overlays.spawnLine(
-                from: end,
-                to: end,
-                color: color,
-                width: lineWidth,
-                lifetime: lifetime,
-                endWidth: lineWidth * lineEndWidthFactor
-            )
+        let now = CACurrentMediaTime()
+        let minStep: CGFloat = persistLineUntilRelease ? 1.5 : 0.5
+        if let last = linePoints.last, !startsNewStroke,
+           hypot(last.point.x - end.x, last.point.y - end.y) < minStep {
+            startLineTimerIfNeeded()
             return
         }
+        linePoints.append(TrailPoint(point: end, time: now, startsNewStroke: startsNewStroke))
+        logDebug("point", end.x, end.y, extra: "new=\(startsNewStroke ? 1 : 0)")
+        startLineTimerIfNeeded()
+    }
 
-        let steps = max(1, Int((distance / lineStepSize).rounded(.up)))
-        var previous = start
-        for i in 1...steps {
-            let t = CGFloat(i) / CGFloat(steps)
-            let point = NSPoint(x: start.x + dx * t, y: start.y + dy * t)
-            overlays.spawnLine(
-                from: previous,
-                to: point,
-                color: color,
-                width: lineWidth,
-                lifetime: lifetime,
-                endWidth: lineWidth * lineEndWidthFactor
-            )
-            previous = point
+    private func startLineTimerIfNeeded() {
+        guard lineTimer == nil else { return }
+        let timer = Timer(timeInterval: lineRenderInterval, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.tickLine() }
         }
+        timer.tolerance = 0
+        RunLoop.main.add(timer, forMode: .common)
+        lineTimer = timer
+    }
+
+    private func clearLine() {
+        logDebug("clear", extra: "points=\(linePoints.count)")
+        lineTimer?.invalidate()
+        lineTimer = nil
+        linePoints.removeAll()
+        overlays.clearLine()
+    }
+
+    private func tickLine() {
+        let now = CACurrentMediaTime()
+        if persistLineUntilRelease {
+            // Points still held by ⌘ never expire; released points fade in a wave.
+            linePoints.removeAll { point in
+                guard let released = point.releaseTime else { return false }
+                return now - released >= effectiveReleaseFade
+            }
+        } else {
+            linePoints.removeAll { now - $0.time >= lifetime }
+        }
+        if linePoints.isEmpty {
+            clearLine()
+        } else {
+            logDebug("render", extra: "points=\(linePoints.count)")
+            updateLine(now: now)
+        }
+    }
+
+    private func updateLine(now: CFTimeInterval) {
+        // In persistent mode, map each point's age to its ⌘-release time (or 0
+        // while still held) so TrailView's fade/taper applies uniformly.
+        let points = persistLineUntilRelease
+            ? linePoints.map { point in
+                TrailPoint(
+                    point: point.point,
+                    time: point.releaseTime ?? now,
+                    startsNewStroke: point.startsNewStroke
+                )
+            }
+            : linePoints
+        overlays.renderLine(
+            points: points,
+            color: ensureStrokeColor(),
+            now: now,
+            width: lineWidthOption.points,
+            lifetime: persistLineUntilRelease ? effectiveReleaseFade : lifetime,
+            endWidthFactor: lineEndWidthFactor
+        )
     }
 
     /// Picks a Line colour once per palette selection. Solid palettes have one
