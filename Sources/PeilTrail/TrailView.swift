@@ -88,7 +88,7 @@ struct Palette: Codable {
         0x40916C, // Forest
     ])
     static let solidRed = Palette(id: "solid-red", name: "Solid Red", hex: [
-        0xC44569, // Sunset
+        0xD32F2F, // True red
     ])
     static let solidTeal = Palette(id: "solid-teal", name: "Solid Teal", hex: [
         0x1F5F5B, // Earthy
