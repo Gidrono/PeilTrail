@@ -141,6 +141,10 @@ gh release create vX.Y.Z build/PeilTrail.zip
 Then bump `version` and `sha256` in the [Homebrew cask](https://github.com/Gidrono/homebrew-tap/blob/main/Casks/peiltrail.rb).
 
 
+## Acknowledgements
+
+The Line mode's streamline filter is adapted from the streamline idea in [perfect-freehand](https://github.com/steveruizok/perfect-freehand) by Steve Ruiz ([MIT](https://github.com/steveruizok/perfect-freehand/blob/main/LICENSE)). Point-simplification concepts were also informed by [signature_pad](https://github.com/szimek/signature_pad) by Szymon Nowak (MIT). [OneEuroFilter](https://github.com/casiez/OneEuroFilter) by Géry Casiez / Inria is BSD-3-Clause and is not bundled or used here.
+
 ## License
 
 [MIT](LICENSE) © Gidi (Gidrono)
