@@ -44,7 +44,7 @@ final class TrailController {
     private let maxInterpolatedDistance: CGFloat = 1500
 
     /// Line stroke thickness selected in the menu; tapers as it ages/fades.
-    private let lineWidth: CGFloat = 10
+    var lineWidthOption: LineWidth = .medium
     private let lineEndWidthFactor: CGFloat = 0.35
     /// Rendering runs at display rate, decoupled from the 120 Hz input sampler so
     /// heavy frames can never starve mouse sampling during fast hand sweeps.
@@ -279,7 +279,7 @@ final class TrailController {
             points: linePoints,
             color: ensureStrokeColor(),
             now: now,
-            width: lineWidth,
+            width: lineWidthOption.points,
             lifetime: lifetime,
             endWidthFactor: lineEndWidthFactor
         )

@@ -6,6 +6,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private static let enabledKey = "PeilTrailEnabled"
     private static let paletteKey = "PeilTrailPalette"
     private static let styleKey = "PeilTrailStyle"
+    private static let lineWidthKey = "PeilTrailLineWidth"
     private static let lastLinePaletteKey = "PeilTrailLastLinePalette"
 
     private var statusItem: NSStatusItem!
@@ -16,6 +17,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let loginItem = NSMenuItem(title: "Launch at Login", action: #selector(toggleLaunchAtLogin), keyEquivalent: "")
     private var styleMenu: NSMenu!
     private var styleItems: [NSMenuItem] = []
+    private var widthMenu: NSMenu!
+    private var widthItems: [NSMenuItem] = []
+    private var widthMenuItem: NSMenuItem!
     private var paletteMenu: NSMenu!
     private var paletteItems: [NSMenuItem] = []
     private var paletteRowViews: [PaletteRowView] = []
@@ -28,6 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Self.enabledKey: true,
             Self.paletteKey: Palette.classic.id,
             Self.styleKey: TrailStyle.pixelSquares.rawValue,
+            Self.lineWidthKey: LineWidth.medium.rawValue,
         ])
         Palette.loadPersisted()
         overlays = OverlayManager()
@@ -35,6 +40,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.isEnabled = UserDefaults.standard.bool(forKey: Self.enabledKey)
         let savedStyle = UserDefaults.standard.string(forKey: Self.styleKey) ?? ""
         controller.style = TrailStyle(rawValue: savedStyle) ?? .pixelSquares
+        let savedWidth = UserDefaults.standard.string(forKey: Self.lineWidthKey) ?? ""
+        controller.lineWidthOption = LineWidth(rawValue: savedWidth) ?? .medium
 
         let savedPalette = UserDefaults.standard.string(forKey: Self.paletteKey) ?? ""
         // Random is Pixel Squares–only; ignore a stored Random id when starting in Line.
@@ -108,6 +115,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let styleItem = NSMenuItem(title: "Trail Style", action: nil, keyEquivalent: "")
         styleItem.submenu = styleMenu
         menu.addItem(styleItem)
+
+        widthMenu = NSMenu()
+        widthItems = LineWidth.allCases.map { width in
+            let item = NSMenuItem(title: width.menuTitle, action: #selector(selectLineWidth(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = width.rawValue
+            widthMenu.addItem(item)
+            return item
+        }
+        widthMenuItem = NSMenuItem(title: "Line Width", action: nil, keyEquivalent: "")
+        widthMenuItem.submenu = widthMenu
+        menu.addItem(widthMenuItem)
 
         paletteMenu = NSMenu()
         let paletteItem = NSMenuItem(title: "Palette", action: nil, keyEquivalent: "")
@@ -257,6 +276,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
         for item in styleItems {
             item.state = item.representedObject as? String == controller.style.rawValue ? .on : .off
+        }
+        widthMenuItem.isHidden = controller.style != .line
+        for item in widthItems {
+            item.state = item.representedObject as? String == controller.lineWidthOption.rawValue ? .on : .off
         }
         for item in paletteItems {
             guard item.view == nil else { continue }
@@ -422,6 +445,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         UserDefaults.standard.set(style.rawValue, forKey: Self.styleKey)
         reconcilePaletteForStyle(style)
         rebuildPaletteMenu()
+        refreshMenuState()
+    }
+
+    @objc private func selectLineWidth(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String,
+              let width = LineWidth(rawValue: raw) else { return }
+        controller.lineWidthOption = width
+        UserDefaults.standard.set(width.rawValue, forKey: Self.lineWidthKey)
+        refreshMenuState()
     }
 
     @objc private func toggleEnabled() {

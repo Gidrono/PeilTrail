@@ -247,6 +247,28 @@ enum TrailStyle: String, CaseIterable {
     }
 }
 
+enum LineWidth: String, CaseIterable {
+    case bold
+    case medium
+    case thin
+
+    var menuTitle: String {
+        switch self {
+        case .bold: return "Bold"
+        case .medium: return "Medium"
+        case .thin: return "Thin"
+        }
+    }
+
+    var points: CGFloat {
+        switch self {
+        case .bold: return 12
+        case .medium: return 9
+        case .thin: return 6
+        }
+    }
+}
+
 /// One sampled point of the Line trail in global screen coordinates.
 /// `startsNewStroke` separates distinct ⌘ holds (or display jumps) so the
 /// renderer never connects two unrelated strokes.
