@@ -63,24 +63,32 @@ final class OverlayManager {
         window.trailView.spawn(rect: local, color: color, lifetime: lifetime, endScale: endScale)
     }
 
-    func spawnLine(
-        from: CGPoint,
-        to: CGPoint,
+    /// Every display draws the same global-coordinate points in its own local
+    /// space, so a stroke crossing displays stays continuous at the bezel.
+    func renderLine(
+        points: [TrailPoint],
         color: NSColor,
+        now: CFTimeInterval,
         width: CGFloat,
         lifetime: CFTimeInterval,
-        endWidth: CGFloat
+        endWidthFactor: CGFloat
     ) {
-        let mid = CGPoint(x: (from.x + to.x) / 2, y: (from.y + to.y) / 2)
-        guard let window = windows.first(where: { $0.frame.contains(mid) }) else { return }
-        let origin = window.frame.origin
-        window.trailView.spawnLine(
-            from: CGPoint(x: from.x - origin.x, y: from.y - origin.y),
-            to: CGPoint(x: to.x - origin.x, y: to.y - origin.y),
-            color: color,
-            width: width,
-            lifetime: lifetime,
-            endWidth: endWidth
-        )
+        for window in windows {
+            window.trailView.renderLine(
+                points: points,
+                color: color,
+                now: now,
+                origin: window.frame.origin,
+                width: width,
+                lifetime: lifetime,
+                endWidthFactor: endWidthFactor
+            )
+        }
+    }
+
+    func clearLine() {
+        for window in windows {
+            window.trailView.clearLine()
+        }
     }
 }
