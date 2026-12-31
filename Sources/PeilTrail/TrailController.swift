@@ -45,7 +45,18 @@ final class TrailController {
 
     /// Opt-in: keep the Line stroke at full opacity/width until ⌘ is released.
     var persistLineUntilRelease = false
-    private let persistReleaseFade: CFTimeInterval = 0.20
+    /// How a held Line fades after ⌘ is released (opt-in via Keep Line menu).
+    var releaseFade: LineReleaseFade = .instant
+    private let instantReleaseFade: CFTimeInterval = 0.20
+    private let waveReleaseFade: CFTimeInterval = 0.22
+    private let waveReleaseStagger: CFTimeInterval = 0.22
+
+    private var effectiveReleaseFade: CFTimeInterval {
+        switch releaseFade {
+        case .instant: return instantReleaseFade
+        case .wave: return waveReleaseFade
+        }
+    }
     /// Line stroke thickness selected in the menu; tapers as it ages/fades.
     var lineWidthOption: LineWidth = .medium
     private let lineEndWidthFactor: CGFloat = 0.35
@@ -163,9 +174,14 @@ final class TrailController {
         lastPoint = nil
         if persistLineUntilRelease, !linePoints.isEmpty {
             let released = CACurrentMediaTime()
-            // Only stamp points not already fading from an earlier release.
-            for i in 0..<linePoints.count where linePoints[i].releaseTime == nil {
-                linePoints[i].releaseTime = released
+            // Only stamp the active (unreleased) run; older fading runs keep theirs.
+            var runStart = linePoints.count - 1
+            while runStart > 0 && !linePoints[runStart].startsNewStroke { runStart -= 1 }
+            let span = CGFloat(max(1, linePoints.count - 1 - runStart))
+            for i in runStart..<linePoints.count where linePoints[i].releaseTime == nil {
+                let progress = CGFloat(i - runStart) / span
+                let delay = releaseFade == .wave ? Double(progress) * waveReleaseStagger : 0
+                linePoints[i].releaseTime = released + delay
             }
         }
         flushDebug()
@@ -280,7 +296,7 @@ final class TrailController {
             // Points still held by ⌘ never expire; released points fade in a wave.
             linePoints.removeAll { point in
                 guard let released = point.releaseTime else { return false }
-                return now - released >= persistReleaseFade
+                return now - released >= effectiveReleaseFade
             }
         } else {
             linePoints.removeAll { now - $0.time >= lifetime }
@@ -310,7 +326,7 @@ final class TrailController {
             color: ensureStrokeColor(),
             now: now,
             width: lineWidthOption.points,
-            lifetime: persistLineUntilRelease ? persistReleaseFade : lifetime,
+            lifetime: persistLineUntilRelease ? effectiveReleaseFade : lifetime,
             endWidthFactor: lineEndWidthFactor
         )
     }

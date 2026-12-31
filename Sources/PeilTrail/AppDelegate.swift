@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private static let lineWidthKey = "PeilTrailLineWidth"
     private static let lastLinePaletteKey = "PeilTrailLastLinePalette"
     private static let persistLineKey = "PeilTrailPersistLine"
+    private static let releaseFadeKey = "PeilTrailReleaseFade"
 
     private var statusItem: NSStatusItem!
     private var overlays: OverlayManager!
@@ -22,6 +23,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var widthMenu: NSMenu!
     private var widthItems: [NSMenuItem] = []
     private var widthMenuItem: NSMenuItem!
+    private var fadeMenu: NSMenu!
+    private var fadeItems: [NSMenuItem] = []
+    private var fadeMenuItem: NSMenuItem!
     private var paletteMenu: NSMenu!
     private var paletteItems: [NSMenuItem] = []
     private var paletteRowViews: [PaletteRowView] = []
@@ -36,6 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Self.styleKey: TrailStyle.pixelSquares.rawValue,
             Self.lineWidthKey: LineWidth.medium.rawValue,
             Self.persistLineKey: false,
+            Self.releaseFadeKey: LineReleaseFade.instant.rawValue,
         ])
         Palette.loadPersisted()
         overlays = OverlayManager()
@@ -46,6 +51,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let savedWidth = UserDefaults.standard.string(forKey: Self.lineWidthKey) ?? ""
         controller.lineWidthOption = LineWidth(rawValue: savedWidth) ?? .medium
         controller.persistLineUntilRelease = UserDefaults.standard.bool(forKey: Self.persistLineKey)
+        let savedFade = UserDefaults.standard.string(forKey: Self.releaseFadeKey) ?? ""
+        controller.releaseFade = LineReleaseFade(rawValue: savedFade) ?? .instant
 
         let savedPalette = UserDefaults.standard.string(forKey: Self.paletteKey) ?? ""
         // Random is Pixel Squares–only; ignore a stored Random id when starting in Line.
@@ -133,6 +140,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         widthMenuItem = NSMenuItem(title: "Line Width", action: nil, keyEquivalent: "")
         widthMenuItem.submenu = widthMenu
         menu.addItem(widthMenuItem)
+
+        fadeMenu = NSMenu()
+        fadeItems = LineReleaseFade.allCases.map { fade in
+            let item = NSMenuItem(title: fade.menuTitle, action: #selector(selectReleaseFade(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = fade.rawValue
+            fadeMenu.addItem(item)
+            return item
+        }
+        fadeMenuItem = NSMenuItem(title: "Release Fade", action: nil, keyEquivalent: "")
+        fadeMenuItem.submenu = fadeMenu
+        menu.addItem(fadeMenuItem)
 
         paletteMenu = NSMenu()
         let paletteItem = NSMenuItem(title: "Palette", action: nil, keyEquivalent: "")
@@ -288,6 +307,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         widthMenuItem.isHidden = controller.style != .line
         for item in widthItems {
             item.state = item.representedObject as? String == controller.lineWidthOption.rawValue ? .on : .off
+        }
+        fadeMenuItem.isHidden = controller.style != .line || !controller.persistLineUntilRelease
+        for item in fadeItems {
+            item.state = item.representedObject as? String == controller.releaseFade.rawValue ? .on : .off
         }
         for item in paletteItems {
             guard item.view == nil else { continue }
@@ -470,6 +493,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         refreshMenuState()
     }
 
+    @objc private func selectReleaseFade(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String,
+              let fade = LineReleaseFade(rawValue: raw) else { return }
+        controller.releaseFade = fade
+        UserDefaults.standard.set(fade.rawValue, forKey: Self.releaseFadeKey)
+        refreshMenuState()
+    }
 
     @objc private func toggleEnabled() {
         controller.isEnabled.toggle()

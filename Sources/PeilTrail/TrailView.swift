@@ -269,6 +269,18 @@ enum LineWidth: String, CaseIterable {
     }
 }
 
+enum LineReleaseFade: String, CaseIterable {
+    case instant
+    case wave
+
+    var menuTitle: String {
+        switch self {
+        case .instant: return "Instant"
+        case .wave: return "Tail to Head"
+        }
+    }
+}
+
 /// One sampled point of the Line trail in global screen coordinates.
 /// `startsNewStroke` separates distinct ⌘ holds (or display jumps) so the
 /// renderer never connects two unrelated strokes. `releaseTime` is set when ⌘
