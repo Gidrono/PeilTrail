@@ -6,6 +6,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private static let enabledKey = "PeilTrailEnabled"
     private static let paletteKey = "PeilTrailPalette"
     private static let styleKey = "PeilTrailStyle"
+    private static let lastLinePaletteKey = "PeilTrailLastLinePalette"
 
     private var statusItem: NSStatusItem!
     private var overlays: OverlayManager!
@@ -47,8 +48,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         } else if let named = Palette.named(savedPalette), paletteVisible(named, for: controller.style) {
             Palette.current = named
+            if Palette.isSolidBuiltIn(named.id) {
+                UserDefaults.standard.set(named.id, forKey: Self.lastLinePaletteKey)
+            }
         } else {
-            Palette.current = defaultPalette(for: controller.style)
+            Palette.current = fallbackPalette(for: controller.style)
             UserDefaults.standard.set(Palette.current.id, forKey: Self.paletteKey)
         }
         controller.start()
@@ -230,10 +234,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Remembers the last solid Line colour so switching styles never resets to Blue.
+    private func fallbackPalette(for style: TrailStyle) -> Palette {
+        if style == .line,
+           let id = UserDefaults.standard.string(forKey: Self.lastLinePaletteKey),
+           let saved = Palette.named(id), Palette.isSolidBuiltIn(saved.id) {
+            return saved
+        }
+        return defaultPalette(for: style)
+    }
+
     /// When Trail Style changes, drop palettes that don't belong (including Random/Saved on Line).
     private func reconcilePaletteForStyle(_ style: TrailStyle) {
         if paletteVisible(Palette.current, for: style) { return }
-        let fallback = defaultPalette(for: style)
+        let fallback = fallbackPalette(for: style)
         Palette.current = fallback
         UserDefaults.standard.set(fallback.id, forKey: Self.paletteKey)
     }
@@ -329,6 +343,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         editingPaletteID = nil
         Palette.current = palette
         UserDefaults.standard.set(palette.id, forKey: Self.paletteKey)
+        if Palette.isSolidBuiltIn(palette.id) {
+            UserDefaults.standard.set(palette.id, forKey: Self.lastLinePaletteKey)
+        }
         rebuildPaletteMenu()
     }
 
